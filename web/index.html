@@ -1,0 +1,32 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>shortlink</title>
+  <link rel="stylesheet" href="/style.css">
+</head>
+<body>
+  <main>
+    <h1>shortlink</h1>
+
+    <form id="form">
+      <label for="url">ลิงก์ยาว</label>
+      <input id="url" name="url" type="url" required maxlength="2048"
+             placeholder="https://example.com/very/long/path">
+      <button type="submit">ย่อลิงก์</button>
+    </form>
+
+    <p id="result" hidden>
+      ลิงก์สั้น: <a id="short" href="#" target="_blank" rel="noopener"></a>
+      · คลิก: <span id="clicks">0</span>
+      <button id="refresh" type="button">รีเฟรช</button>
+    </p>
+
+    <p id="error" role="alert"></p>
+
+    <footer id="info">api: ...</footer>
+  </main>
+  <script src="/app.js"></script>
+</body>
+</html>
