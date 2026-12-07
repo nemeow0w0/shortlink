@@ -2,8 +2,6 @@ services:
   api:
     build: ./api
     image: shortlink-api
-    ports:
-      - "127.0.0.1:3005:3000"
     environment:
         REDIS_HOST: redis
         REDIS_PORT: "6379"
@@ -24,6 +22,16 @@ services:
       retries: 5
     volumes:
       - redisdata:/data
+
+
+  web:
+    build: ./web
+    image: shortlink-web
+    ports:
+      - "127.0.0.1:8085:8080"
+    depends_on:
+      api:
+        condition: service_healthy
 
 
 
