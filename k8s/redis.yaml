@@ -1,0 +1,98 @@
+
+# PVC: ขอพื้นที่ disk ให้ redis (ไม่หายเวลา pod ถูกแทน) 
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: redisdata
+  namespace: shortlink
+spec:
+  accessModes: ["ReadWriteOnce"] # ให้ mount ได้ทีละ 1 เครื่อง
+  resources:
+    requests:
+      storage: 1Gi  # ขอพื้นที่ 1 GB
+---
+#  Deployment: สั่งให้รัน redis 1 ตัว
+
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: redis
+  namespace: shortlink
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate                    # ปิดตัวเก่าก่อน แล้วค่อยเปิดตัวใหม่
+                                     #  ห้ามมี redis 2 ตัวเขียนลง disk เดียวกัน ไม่งั้นข้อมูลพัง
+
+  selector:
+    matchLabels:
+      app: redis   # Deployment ดูแลเฉพาะ pod ที่ติดป้าย app: redis
+  template:   #แบบพิมพ์ของ pod
+    metadata:
+      labels:
+        app: redis  # ติดป้ายนี้ให้ทุก pod ที่สร้างจากแบบพิมพ์นี้
+    spec:
+
+      automountServiceAccountToken: false
+      securityContext:
+        runAsUser: 999
+        runAsGroup: 1000
+        runAsNonRoot: true
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: redis
+          image: redis:8.12.0-alpine3.23 
+          args: ["--appendonly", "yes", "--requirepass", "$(REDIS_PASSWORD)"]
+          env:
+            - name: REDIS_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: redis
+                  key: REDIS_PASSWORD
+            - name: REDISCLI_AUTH 
+              valueFrom:
+                secretKeyRef:  #  ดึงรหัสมาจาก Secret ไม่ได้เขียนไว้ในไฟล์
+                  name: redis
+                  key: REDIS_PASSWORD
+
+          ports:
+            - containerPort: 6379
+          readinessProbe: 
+            exec:
+              command: ["redis-cli", "ping"]
+            periodSeconds: 5
+          livenessProbe: 
+            exec:
+              command: ["redis-cli", "ping"]
+            periodSeconds: 10
+          resources:
+            requests:
+              cpu: 100m
+              memory: 128Mi
+            limits:
+              cpu: "1"
+              memory: 512Mi
+          volumeMounts:
+            - name: redisdata
+              mountPath: /data 
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: ["ALL"]
+      volumes:
+        - name: redisdata
+          persistentVolumeClaim:
+            claimName: redisdata     # ใช้ PVC จากข้อ บน
+---
+# Service
+apiVersion: v1
+kind: Service
+metadata:
+  name: redis  # redis:6379
+  namespace: shortlink
+spec:
+  selector:
+    app: redis  # ส่งสายต่อไปให้ pod ที่ติดป้าย app: redis
+  ports:
+    - port: 6379
