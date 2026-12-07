@@ -5,6 +5,10 @@ metadata:
   namespace: shortlink
 spec:
   ingressClassName: traefik
+  tls:
+    - hosts:
+      - lab01.mshome.net
+      secretName: web-tls
   rules:
     - host: lab01.mshome.net
       http:
